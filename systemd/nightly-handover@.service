@@ -1,0 +1,8 @@
+[Unit]
+Description=Claude nightly handover (%i)
+OnFailure=notify-failure@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/claude-code-autopilot/bin/nightly-handover.sh %i
+TimeoutStartSec=2h

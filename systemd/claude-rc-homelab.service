@@ -1,0 +1,16 @@
+# One always-on Claude Code Remote Control session per project folder.
+# `script` gives Claude a pseudo-terminal (it is an interactive program); output goes nowhere.
+[Unit]
+Description=Claude Code Remote Control (homelab)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/homelab
+ExecStart=/usr/bin/script -qefc "%h/claude-code-autopilot/bin/rc-launch.sh --remote-control homelab --no-chrome" /dev/null
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
