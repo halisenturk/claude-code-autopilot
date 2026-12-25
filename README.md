@@ -21,6 +21,8 @@ small pieces that make that reliable:
   service only switches after the notes were written and the model answered the `HANDOVER-DONE` marker.
 - **Quota-friendly.** Conversations not used that day are skipped. If someone is typing (file changed in the last
   3 minutes), it waits up to an hour.
+- **It never takes a conversation away from somebody.** Still in use after that hour: nothing happens until the next evening. Used again while
+  the notes are being written: the notes are kept, and the session stays open.
 - **Recoverable.** One-time override: put an id in `~/.local/state/rc-launch/<name>.force`. Every choice is logged.
 
 ## How it works
@@ -35,6 +37,7 @@ sequenceDiagram
   H->>H: find latest real conversation, skip if unused today
   H->>C: claude -p --resume <id> --fork-session -- "<handover prompt>"
   C-->>H: notes updated, committed … HANDOVER-DONE
+  H->>H: used again in the meantime? then stop here
   H->>H: claude -p --session-id <new> "ready"
   H->>S: write <new> to .force, restart service
   S->>S: rc-launch.sh → claude --resume <new> --remote-control <project>
@@ -56,7 +59,7 @@ loginctl enable-linger "$USER"   # user services keep running without a login
 Dry run (shows which conversation would be handed over, changes nothing):
 `bin/nightly-handover.sh claude-rc-homelab --dry-run`
 
-## Two bugs worth sharing
+## Three bugs worth sharing
 
 **The silent failure.** For two weeks the handover failed every night and nobody noticed. `--add-dir` accepts **several** folders, so it
 swallowed the prompt as if it were one more folder. The fix is one `--` ("end of options") before the prompt. The
@@ -67,17 +70,25 @@ lesson was bigger than the bug: every scheduled job now has `OnFailure=` so fail
 every evening starts with exactly such an entry. So the one I had used all day was skipped. Now a conversation is
 skipped only if *every* entry comes from automation, and that case has its own test.
 
+**The good moment that never came.** The script waited an hour for a quiet moment, and then went ahead *anyway*: the loop ended, and nothing
+after it asked why. It could have closed a session in the middle of a sentence. A review found it before it happened. A wait needs two exits,
+"now it is quiet" and "it never got quiet", and the second one must be written down too.
+
+## Tests
+
+`python3 -m unittest discover -s tests` runs both scripts against a fake home folder, with a fake `claude`, `systemctl` and `pkill`: which
+conversation is chosen, what happens when the notes fail, when somebody is still working, and when somebody comes back too early.
+
 ## Requirements
 Linux with systemd, Claude Code CLI (`~/.local/bin/claude`), `uuidgen`, Python 3 only for choosing the conversation.
 
-These scripts are the English, generalised version of the ones I run on Ubuntu 26.04. In this version the conversation
-chooser is covered by tests; try the handover with `--dry-run` first.
+These scripts are the English, generalised version of the ones I run on Ubuntu 26.04. Try the handover with `--dry-run` first.
 
 ## En français
 
 Six assistants Claude Code ouverts en permanence sur mon serveur, un par projet, accessibles depuis le téléphone. Chaque soir, pour ceux qui en ont
 besoin, un script fait écrire les notes de passation dans une copie de la conversation, puis ouvre une page blanche pour le lendemain. En cas
-d'échec, rien n'est fermé et je reçois un message.
+d'échec, rien n'est fermé et je reçois un message. Et si quelqu'un travaille encore, le script attend, puis laisse la conversation tranquille.
 
 ## License
 MIT
